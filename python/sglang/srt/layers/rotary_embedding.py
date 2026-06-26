@@ -152,11 +152,19 @@ def get_rope(
     is_neox_style: bool = True,
     rope_scaling: Optional[Dict[str, Any]] = None,
 ) -> RotaryEmbedding:
+    scaling_type = None
+    if isinstance(rope_scaling, dict):
+        scaling_type = rope_scaling.get("type", rope_scaling.get("rope_type"))
+        if scaling_type in (None, "none", "default"):
+            rope_scaling = None
+
     if rope_scaling is None:
         rotary_emb = RotaryEmbedding(
             head_size, rotary_dim, max_position, base, is_neox_style
         )
     else:
-        scaling_type = rope_scaling["type"]
-        raise ValueError(f"Unknown RoPE scaling type {scaling_type}")
+        raise ValueError(
+            f"Unsupported RoPE scaling type {scaling_type}. "
+            "Only the default/original RoPE is supported for now."
+        )
     return rotary_emb

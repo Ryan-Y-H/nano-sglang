@@ -19,7 +19,9 @@ from safetensors.torch import load_file, safe_open, save_file
 from tqdm.auto import tqdm
 from transformers import PretrainedConfig
 
-
+# 检索并分配指定数量的可用端口，可指定已经使用的端口列表
+# 按顺序分配
+# 是否可用的判断基于 socket 的尝试绑定
 def alloc_usable_network_port(num, used_list=()):
     port_list = []
     for port in range(10000, 65536):

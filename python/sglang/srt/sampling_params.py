@@ -67,6 +67,8 @@ class SamplingParams:
             )
 
     def normalize(self, tokenizer):
+        # strop strings 转换为 stop token ids
+        # 记录stop str的最长token id长度是为了做结束状态检查
         # Process stop strings
         if self.stop_strs is None:
             self.stop_strs = []
