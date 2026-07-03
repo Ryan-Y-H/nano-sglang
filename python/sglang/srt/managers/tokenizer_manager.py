@@ -76,7 +76,7 @@ global global_processor
 
 def init_global_processor(server_args: ServerArgs):
     # 仅多模态场景用. 该函数会在 ProcessPoolExecutor 的每个 worker 进程里
-    # 被调用一次, 把 HF processor 加载为进程内全局变量, 避免每次 imgae 处理
+    # 被调用一次, 把 HF processor 加载为进程内全局变量, 避免每次 image 处理
     # 都重复构造.
     global global_processor
     transformers.logging.set_verbosity_error()
@@ -127,13 +127,14 @@ class TokenizerManager:
         self.hf_config = get_config(
             self.model_path, trust_remote_code=server_args.trust_remote_code
         )
-        # 获取模型长度，乘以rope_ratio，放大上限
+        # 从 HF config 读取模型上下文长度；部分模型会通过 rope_scaling 放大可用长度。
         self.context_len = get_context_length(self.hf_config)  # 4096 llama2-7b
 
         # ---------- 加载分词器 ----------
         # 多模态模型需要 processor(含 image_processor + tokenizer), 其他直接用 tokenizer.
-        if is_multimodal_model(self.model_path): # 就是个字符串检测函数
-            self.processor = get_processor( # 调用transformers库，能够获得多个processor，处理图像的、语音的、文本的
+        if is_multimodal_model(self.model_path):
+            # get_processor 来自 transformers 封装，统一处理图像预处理器和文本 tokenizer。
+            self.processor = get_processor(
                 server_args.tokenizer_path,
                 tokenizer_mode=server_args.tokenizer_mode,
                 trust_remote_code=server_args.trust_remote_code,
@@ -157,15 +158,12 @@ class TokenizerManager:
         # 【重要】handle_loop() 必须在 HTTP 线程的 asyncio 事件循环**已经就绪**后才
         # 能启动. 此刻 __init__ 还跑在主线程上, 事件循环都还没建好, 所以这里只能
         # 设个标志位, 等第一次请求打进来时再懒启动.
-        self.to_create_loop = True # 后台接收结果的协程循环是否已经启动，只启动一次
+        self.to_create_loop = True  # 后台接收结果的协程循环是否已经启动，只启动一次
 
         # rid → ReqState 映射: 请求到运行态的路由表.
-        # handle_loop 收到 detokenizer 发来的 BatchStrOut 后, 靠这张表把结果
-        # 塞给等待的协程, 然后 event.set() 唤醒它.
-        # 请求id到请求状态的映射
-        # 一个请求id对应一个请求状态，请求状态包含输出列表、是否完成、事件、锁
-        # handle loop从detokenizer接收的返回结果后，会找到对应状态，把输出塞进去并event.set()，让等待该结果的协程继续执行
-        self.rid_to_state = {}  # Dict[str -> ReqState] 
+        # handle_loop 收到 Detokenizer 发来的 BatchStrOut 后，靠这张表把结果
+        # 塞给等待的协程，然后 event.set() 唤醒它。
+        self.rid_to_state = {}  # Dict[str -> ReqState]
         
 
     async def get_pixel_values(self, image_data):

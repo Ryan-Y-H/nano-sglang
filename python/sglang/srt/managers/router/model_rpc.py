@@ -107,15 +107,15 @@ class ModelRpcServer(rpyc.Service):
         #   - KV cache 池预分配(max_total_num_token 个 slot)
         self.model_runner = ModelRunner(
             self.model_config,
-            server_args.mem_fraction_static, # kv cache 管理？
+            server_args.mem_fraction_static,  # 决定权重以外预留给 KV cache 池的显存比例
             tp_rank,
             server_args.tp_size,
-            port_args.nccl_port, # 分布式通信？
+            port_args.nccl_port,  # TP 多卡场景下 NCCL 通信使用的端口
             server_args.load_format,
             server_args.trust_remote_code,
             server_args.model_mode,
         )
-        # processer获取
+        # 多模态模型需要 processor；纯文本模型只需要 tokenizer。
         if is_multimodal_model(server_args.model_path):
             self.processor = get_processor(
                 server_args.tokenizer_path,

@@ -126,7 +126,8 @@ def start_router_process(
         # __init__ 里会触发模型权重加载、NCCL/CUDA 初始化、KV cache 池建立.
         # 这一步可能持续几十秒到几分钟, 是整个启动过程最慢的一步.
         model_client = ModelRpcClient(server_args, port_args)
-        # 路由进程 传入的有推理进程，看上去要对其做管理？
+        # RouterManager 不直接跑模型，它持有 model_client 这个推理执行层入口；
+        # 后续 loop_for_forward 每轮都会通过 model_client.step(...) 推进一次 prefill/decode。
         # RouterManager 自身 __init__ 很快, 只是建 ZMQ + 初始化状态.
         router = RouterManager(model_client, port_args)
     except Exception:

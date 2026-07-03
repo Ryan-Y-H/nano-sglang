@@ -1,3 +1,24 @@
+"""
+===============================================================================
+【教学要点】ModelRunner — 模型权重、CUDA/NCCL、KV cache 池的封装层
+
+ModelRpcServer 负责“调度一个 batch 应该 prefill 还是 decode”，真正把张量交给
+模型执行的是这里：
+
+  ModelRunner.__init__
+      ├─ 初始化 torch distributed / tensor parallel
+      ├─ load_model(): 选择模型类并加载权重
+      └─ init_memory_pool(): 按显存预算创建 ReqToTokenPool + TokenToKVPool
+
+  forward_extend() / forward_decode()
+      ├─ 构造 InputMetadata，把 batch 的 seq_lens、positions、KV cache 位置打包
+      └─ 调 self.model.forward(...)
+
+所以阅读推理主链路时，可以把本文件理解成“把调度层的 Batch 翻译成模型 forward
+所需张量和 metadata”的适配层。
+===============================================================================
+"""
+
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import List
@@ -11,12 +32,14 @@ from sglang.srt.parallel_utils.parallel_state import initialize_model_parallel
 from sglang.srt.utils import _set_default_torch_dtype, is_multimodal_model
 from sglang.utils import get_available_gpu_memory
 
-# for model_mode
+# model_mode 是轻量全局开关，供部分底层模块判断是否启用 flashinfer / no-cache 等模式。
 global_model_mode: List[str] = []
 
 
 @dataclass
 class InputMetadata:
+    """一次模型 forward 所需的 batch 元信息，重点是序列长度和 KV cache 位置。"""
+
     model_runner: "ModelRunner"
     forward_mode: ForwardMode
     batch_size: int
@@ -199,6 +222,8 @@ class InputMetadata:
 
 
 class ModelRunner:
+    """模型执行适配层：加载权重、管理 KV cache 池，并提供 prefill/decode forward。"""
+
     def __init__(
         self,
         model_config,
@@ -234,7 +259,8 @@ class ModelRunner:
         # A small all_reduce for warmup.
         if self.tp_size > 1:
             torch.distributed.all_reduce(torch.zeros(1).cuda())
-        # 这是在干什么？
+        # 初始化 Megatron-LM 风格的 tensor parallel 全局状态，后续 attention / linear
+        # 层会通过它知道当前 rank 属于哪个 TP group。
         initialize_model_parallel(tensor_model_parallel_size=self.tp_size)
 
         total_gpu_memory = get_available_gpu_memory(

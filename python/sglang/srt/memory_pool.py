@@ -1,4 +1,21 @@
-"""Memory pool."""
+"""
+===============================================================================
+【教学要点】memory_pool — 推理时两类核心显存池
+
+Serving 框架不能每个请求都临时 cuda malloc/free，否则吞吐会被内存分配拖垮。
+本文件把运行时显存提前切成可复用的“槽位”：
+
+  ReqToTokenPool
+      请求维度的映射表：req_pool_index → 这个请求当前占用的 token slot 列表。
+      它回答的是：“某个请求的第 i 个 token 对应 TokenToKVPool 的哪个位置？”
+
+  TokenToKVPool
+      真正存放每层 key/value cache 的大池子。
+      它回答的是：“某个 token slot 的 K/V 张量存在哪里，以及引用计数是多少？”
+
+二者配合后，Router 调度层只需要搬 int32 索引，不需要频繁移动真实 KV 张量。
+===============================================================================
+"""
 
 import logging
 
@@ -8,14 +25,21 @@ logger = logging.getLogger(__name__)
 
 
 class ReqToTokenPool:
+    """请求到 token slot 的映射池：为每个正在运行的请求分配一个 req_pool_index。"""
+
     def __init__(self, size, max_context_len):
+        # mem_state=True 表示这个请求槽位空闲；False 表示已被某个请求占用。
         self.mem_state = torch.ones((size,), dtype=torch.bool, device="cuda")
         self.can_use_mem_size = size
+
+        # req_to_token[req_pool_index, token_offset] = token_to_kv_pool 中的 token slot。
+        # 这张表让 attention 能根据请求维度快速找到历史 KV cache 的真实位置。
         self.req_to_token = torch.empty(
             (size, max_context_len), dtype=torch.int32, device="cuda"
         )
 
     def alloc(self, need_size):
+        # 一次为 need_size 个新请求分配请求槽位；返回的是 req_pool_indices。
         if need_size > self.can_use_mem_size:
             return None
 
@@ -47,11 +71,15 @@ class ReqToTokenPool:
 
 
 class TokenToKVPool:
+    """token slot 到真实 KV cache 张量的池子，带引用计数以支持前缀复用。"""
+
     def __init__(self, size, dtype, head_num, head_dim, layer_num):
+        # mem_state 是引用计数：0 表示空闲；>0 表示被运行请求或 RadixCache 前缀引用。
         self.mem_state = torch.zeros((size,), dtype=torch.int16, device="cuda")
         self.alloc_ct = 0
 
-        # [size, key/value, head_num, head_dim] for each layer (4D format for triton)
+        # 每一层一块大 KV 张量：[token_slot, key/value, head_num, head_dim]。
+        # forward 时不会搬动 KV 本体，只把 token slot 索引写进 metadata。
         self.kv_data = [
             torch.empty((size, 2, head_num, head_dim), dtype=dtype, device="cuda")
             for _ in range(layer_num)
@@ -72,6 +100,7 @@ class TokenToKVPool:
         return kv_data.view(size, 2, head_num, head_dim).unsqueeze(2)
 
     def alloc(self, need_size):
+        # 分配任意 need_size 个空闲 token slot，适合 prefill/decode 的普通 KV 写入。
         available_indices = torch.nonzero(self.mem_state == 0)
         if available_indices.numel() == 0:
             return None
@@ -83,6 +112,7 @@ class TokenToKVPool:
         return select_index.to(torch.int32)
 
     def alloc_contiguous(self, need_size):
+        # 尝试分配连续 token slot，给需要连续 KV 地址的后端或优化路径使用。
         available_indices = torch.nonzero(self.mem_state == 0)
         if available_indices.numel() == 0:
             return None

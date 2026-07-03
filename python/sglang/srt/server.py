@@ -127,7 +127,7 @@ async def v1_completions(obj: CompletionRequest):
 # ======================================================================
 
 def launch_server(server_args):
-    global tokenizer_manager
+    global ƒ
 
     # ---------- ① 分配可用端口 ----------
     # 一共要 4 + tp_size 个: tokenizer / router / detokenizer / nccl / 每 rank 一个 RPC 端口
@@ -147,24 +147,23 @@ def launch_server(server_args):
     # 注意 TokenizerManager 不是一个独立进程! 它就是个 Python 对象,
     # 活在主进程里, 后面会被 HTTP 线程里的协程访问.
     # 这里的 __init__ 做了: 建 ZMQ socket、加载 HF tokenizer/processor.
-    # tokenizer是放在主进程的
-    tokenizer_manager = TokenizerManager(server_args, port_args) # 构造多模态tokenizer
+    # 【关键】tokenizer 放在主进程里，HTTP 线程可以直接访问同一个对象；
+    # Router / Detokenizer 则通过 ZMQ 和它通信。
+    tokenizer_manager = TokenizerManager(server_args, port_args)  # 构造 tokenizer / processor
 
     # ---------- ③ 建立"启动握手"管道 ----------
     # mp.Pipe(duplex=False) 返回 (读端, 写端), 单向管道.
     # 用途: 子进程启动完成后, 子进程用 writer.send("init ok"),
     #      主进程在 reader.recv() 上阻塞, 以此确认子进程已就绪.
-    # 这是跨进程同步的一种最朴素的"生产者-消费者"模式.
-    # 管道的作用：让主进程知道子进程是否创建成功
+    # 注意这个 Pipe 只用于启动状态同步；真正的请求/结果数据走 ZMQ。
     pipe_router_reader, pipe_router_writer = mp.Pipe(duplex=False)
     pipe_detoken_reader, pipe_detoken_writer = mp.Pipe(duplex=False)
 
     # ---------- ④ 启动 Router 子进程 ----------
     # mp.Process 会 fork(或 spawn) 一个新的 Python 解释器进程,
     # 新进程里会调用 start_router_process(server_args, port_args, writer).
-    # 在那个函数里会实例化 ModelRpcClient(加载权重)、RouterManager(建 ZMQ).
-    # pipe_router_writer 是为了通知数据的
-    # 启动后创建了 router 和 modelrpc 两个子进程
+    # 在那个函数里会实例化 ModelRpcClient(加载权重)、RouterManager(建 ZMQ)。
+    # tp_size=1 时 ModelRpcServer 直接在 Router 子进程内；tp_size>1 时还会再起 rank 进程。
     proc_router = mp.Process(
         target=start_router_process,
         args=(
@@ -190,8 +189,6 @@ def launch_server(server_args):
     # 这两个 recv() 会阻塞主线程, 直到子进程发来 "init ok" 或 exception traceback.
     # 为什么必须等? 因为子进程加载模型权重需要几十秒, 如果不等就打开 HTTP 端口,
     # 用户发来的请求会打到一个还没有模型的引擎上, 直接报错.
-    # router_init_state 和 detoken_init_state 是为了检查启动状态的  
-    # 生产者和消费者模式
     router_init_state = pipe_router_reader.recv()
     detoken_init_state = pipe_detoken_reader.recv()
     # 检查启动状态: 任一失败就把所有子进程都 kill, 主进程退出.
