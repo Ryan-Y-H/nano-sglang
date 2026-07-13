@@ -95,5 +95,6 @@
 
 - [第 1 章：从进程和端口开始看架构](../architecture.md)
 - [第 2 章：流式响应架构](../tutorial_data_flow.md)
+- [`ipc_tutorial`](../ipc_tutorial/README.md)：如果你想让自己的骨架更进一步拆成多进程/多角色，可以照着这里的 demo 03-06 练习 ZMQ 流水线和 asyncio 双循环
 
 你会更容易理解：为什么真实 Serving 框架不会只停留在“一个接口直接调模型”这一级。

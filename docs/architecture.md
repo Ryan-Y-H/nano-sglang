@@ -170,6 +170,11 @@ Detokenizer 子进程
 
 如果你画不出角色图，先不要急着进第 2 章。
 
+如果你想更进一步，亲手跑一遍这一章涉及的通信机制，可以去 [`ipc_tutorial`](./ipc_tutorial/README.md) 跑：
+
+- `demo_01_pipe_sync.py`：对应本章 4.2 节的 `Pipe` 启动同步
+- `demo_02_zmq_push_pull.py`：对应本章的内部端口与 ZMQ PUSH/PULL
+
 ---
 
 ## 6. 迁移到其他推理框架时，你应该看什么
@@ -190,6 +195,7 @@ Detokenizer 子进程
 
 - [并发单位速读：进程、线程、协程](./foundations/concurrency_basics.md)
 - [ZMQ `send_pyobj/recv_pyobj` 在本项目里意味着什么](./foundations/zmq_pyobj_basics.md)
+- [`ipc_tutorial`：进程通信动手 demo](./ipc_tutorial/README.md)
 
 ---
 

@@ -199,6 +199,13 @@ Client POST /generate
 
 如果你能说清“谁在等、谁在收、谁在唤醒”，实验就算达标。
 
+如果你想更进一步，亲手跑一遍这一章涉及的通信机制，可以去 [`ipc_tutorial`](./ipc_tutorial/README.md) 跑：
+
+- `demo_03_zmq_pipeline.py`：对应本章的三进程环形流水线（Tokenizer → Router → Detokenizer → Tokenizer）
+- `demo_04_async_dual_loop.py`：对应本章 4.5 节 Router 的“双循环 + 临时缓冲区”
+- `demo_05_rpyc_rpc.py`：对应本章 4.6 节里单卡 `await model_client.step(...)` 背后的 RPC 调用
+- `demo_06_full_pipeline.py`：把以上所有机制串成一个可以 `curl` 测试的完整 mini 服务，对应本章第 5 节的完整时序图
+
 ---
 
 ## 7. 迁移到其他推理框架时，你应该看什么
@@ -219,6 +226,7 @@ Client POST /generate
 
 - [asyncio 与 async generator 最小入门](./foundations/asyncio_basics.md)
 - [ZMQ `send_pyobj/recv_pyobj` 在本项目里意味着什么](./foundations/zmq_pyobj_basics.md)
+- [`ipc_tutorial`：进程通信动手 demo](./ipc_tutorial/README.md)
 
 ---
 

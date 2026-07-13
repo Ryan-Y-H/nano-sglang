@@ -65,7 +65,7 @@
 - **系列入口**：当前这个 `README.md`
 - **主线章节**：第 1 章到第 8 章
 - **基础补给**：[`foundations`](./foundations/README.md)
-- **实践支撑**：[`debug_playbook.md`](./debug_playbook.md) 与 [`build_your_engine`](./build_your_engine/README.md)
+- **实践支撑**：[`debug_playbook.md`](./debug_playbook.md)、[`ipc_tutorial`](./ipc_tutorial/README.md) 与 [`build_your_engine`](./build_your_engine/README.md)
 
 你可以把它想象成下面这个结构：
 
@@ -74,8 +74,11 @@ README
   ├─ 主线章节：建立系统认知
   ├─ foundations：哪里不会补哪里
   ├─ debug_playbook：统一实验 / 打点 / 验证入口
+  ├─ ipc_tutorial：进程通信专项动手 demo（配合第 1-2 章）
   └─ build_your_engine：把理解转成自己的最小推理引擎
 ```
+
+其中 [`ipc_tutorial`](./ipc_tutorial/README.md) 是一条专门针对**进程通信机制**的动手实践支线：它把第 1 章“进程和端口”、第 2 章“流式响应”里涉及的 `Pipe`、ZMQ PUSH/PULL、asyncio 双循环、rpyc RPC 拆成 6 个可以逐步运行的最小 demo，让你不只是读懂，还能亲手跑一遍每一种通信机制。
 
 ---
 
@@ -108,6 +111,8 @@ README
 
 优先从 [`debug_playbook.md`](./debug_playbook.md) 里找对应的启动、打点、观察路径。不要只读不验证。
 
+如果你学的是第 1 章或第 2 章，还可以额外去 [`ipc_tutorial`](./ipc_tutorial/README.md) 里跑对应的 demo：这些 demo 会真实起进程、真实用 ZMQ/RPC 通信，比只读文字描述更容易建立直觉。
+
 ### 第四步：同步推进自己的最小推理引擎
 
 每学完几章，就去 [`build_your_engine`](./build_your_engine/README.md) 里完成一个实践里程碑。这样最后留下来的不只是理解，还有你亲手搭出来的系统骨架。
@@ -139,6 +144,7 @@ README
   - 目标：能接一个文本请求，完成最小分词、模型调用和结果返回
   - 对应章节：第 1-2 章
   - 对应里程碑：里程碑 1
+  - 配套动手 demo：[`ipc_tutorial`](./ipc_tutorial/README.md) 的 demo 01-06
 - **阶段 2：加入 batch 与 KV cache 心智模型**
   - 目标：开始理解等待区、运行区、prefill / decode 区分，以及最小缓存映射
   - 对应章节：第 3-4 章
@@ -160,6 +166,7 @@ README
 
 - 读完 [第 1 章：从进程和端口开始看架构](./architecture.md)
 - 读完 [第 2 章：流式响应架构](./tutorial_data_flow.md)
+- 跑一遍 [`ipc_tutorial`](./ipc_tutorial/README.md) 的 demo 01-04，亲手感受一次进程同步、ZMQ 通信和 asyncio 双循环
 - 对照 [`debug_playbook.md`](./debug_playbook.md) 跑一次最小请求
 - 去 [`build_your_engine`](./build_your_engine/README.md) 看第一个实践里程碑
 

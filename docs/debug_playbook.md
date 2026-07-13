@@ -96,6 +96,7 @@ curl -X POST "http://localhost:30000/v1/completions" \
 - 找到 `srt/server.py`
 - 画出主进程、Router、Detokenizer 三者关系图
 - 写出 `router_port / detokenizer_port / tokenizer_port` 分别干什么
+- 跑一遍 [`ipc_tutorial`](./ipc_tutorial/README.md) 的 `demo_01_pipe_sync.py` 和 `demo_02_zmq_push_pull.py`
 
 你不需要先看生成细节，只要把系统地图画对。
 
@@ -109,6 +110,7 @@ curl -X POST "http://localhost:30000/v1/completions" \
 - 找到 `TokenizerManager.generate_request()`
 - 找到 `rid_to_state`、`ReqState`、`handle_loop()`
 - 找到 Router 的 `recv_reqs`、`loop_for_recv_requests()`、`loop_for_forward()`
+- 跑一遍 [`ipc_tutorial`](./ipc_tutorial/README.md) 的 `demo_03_zmq_pipeline.py`、`demo_04_async_dual_loop.py`、`demo_05_rpyc_rpc.py`，再用 `demo_06_full_pipeline.py` 实际 `curl` 一次流式/非流式请求
 
 如果你能把一条请求的最小时序图复述出来，就算验证通过。
 
@@ -257,7 +259,15 @@ curl -X POST "http://localhost:30000/v1/completions" \
 
 ---
 
-## 8. 你什么时候算“真的学会了一章”
+## 8. 和 `ipc_tutorial` 怎么配合
+
+如果第 1、2 章里的进程通信机制你还没有亲手跑过，建议先去 [`ipc_tutorial`](./ipc_tutorial/README.md) 按顺序跑一遍 6 个 demo，再回来做这份手册里第 1、2 章的验证动作。
+
+这条支线更适合回答“机制本身是怎么工作的”，而这份手册更适合回答“在 `nano-sglang` 真实代码里它长什么样”。两者结合，比只做一种验证更容易建立扎实的直觉。
+
+---
+
+## 9. 你什么时候算“真的学会了一章”
 
 不是你把文档看完了，而是你能做到下面三件事：
 
